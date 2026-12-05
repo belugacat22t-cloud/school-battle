@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1e3b33" />
+<title>스쿨팝 - 우리 학교 광클 대항전</title>
+<style>
+  :root {
+    --paper: #f4f5f2;
+    --ink: #1a1f1d;
+    --sub: #6a736f;
+    --line: #d9ddd8;
+    --board: #1e3b33;
+    --chalk: #f3f1e7;
+    --yellow: #f2c230;
+    --yellow-deep: #c99a0c;
+    --red: #c0392b;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+
+  body {
+    min-height: 100dvh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
+    display: flex;
+    justify-content: center;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* iOS 사파리는 user-select:none이 걸린 input에 입력이 안 돼서 따로 풀어줌 */
+  input { -webkit-user-select: text; user-select: text; }
+
+  .app { width: 100%; max-width: 430px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 14px; }
+  .logo { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.03em; }
+
+  .text-btn {
+    background: none; border: 0; padding: 6px 2px;
+    font: inherit; font-size: 0.86rem; font-weight: 600; color: var(--sub); cursor: pointer;
+  }
+  .text-btn:hover { color: var(--ink); }
+
+  :focus-visible { outline: 3px solid var(--yellow-deep); outline-offset: 2px; }
+
+  .board {
+    background: var(--board);
+    color: var(--chalk);
+    border-radius: 6px;
+    border: 7px solid #8a6a43;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 2px 0 rgba(0,0,0,.12);
+    padding: 18px 16px 22px;
+    text-align: center;
+  }
+
+  .school-line { display: flex; align-items: baseline; justify-content: center; gap: 8px; flex-wrap: wrap; }
+  .school-name { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+  .school-kind { font-size: 0.78rem; color: rgba(243,241,231,.62); }
+
+  .change-btn {
+    margin-top: 8px; background: none; border: 1px solid rgba(243,241,231,.35);
+    color: var(--chalk); border-radius: 999px; padding: 5px 13px;
+    font: inherit; font-size: 0.78rem; cursor: pointer;
+  }
+  .change-btn:hover { border-color: var(--chalk); }
+
+  .score {
+    margin: 20px 0 2px; font-size: 3.1rem; font-weight: 800; letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums; line-height: 1.05;
+  }
+  .score-cap { font-size: 0.8rem; color: rgba(243,241,231,.62); }
+
+  .pop {
+    display: block; margin: 18px auto 0; width: 176px; height: 176px; padding: 0;
+    border: 0; background: none; cursor: pointer; touch-action: manipulation;
+    filter: drop-shadow(0 8px 10px rgba(0,0,0,.3));
+    transition: transform .05s;
+  }
+  .pop svg { display: block; width: 100%; height: 100%; }
+  .pop .m-open { display: none; }
+  .pop.down { transform: scale(.93) translateY(3px); }
+  .pop.down .m-open { display: inline; }
+  .pop.down .m-closed { display: none; }
+  .pop.down .eye { transform: scaleY(.25); transform-box: fill-box; transform-origin: center; }
+  .tap-hint { margin-top: 10px; font-size: 0.76rem; color: rgba(243,241,231,.55); }
+
+  .limit-note { height: 18px; margin-top: 12px; font-size: 0.78rem; color: #ffb4a8; opacity: 0; transition: opacity .15s; }
+  .limit-note.on { opacity: 1; }
+
+  .plus {
+    position: fixed; pointer-events: none; font-weight: 800; font-size: 1.15rem;
+    color: var(--yellow); text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    animation: rise .55s ease-out forwards; z-index: 30;
+  }
+  @keyframes rise { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -54px); } }
+
+  dl.mine { display: flex; margin: 14px 0 6px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+  .mine > div { flex: 1; }
+  .mine > div + div { padding-left: 14px; border-left: 1px solid var(--line); }
+  .mine dt { font-size: 0.74rem; color: var(--sub); }
+  .mine dd { margin: 3px 0 0; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .rank-head { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 0 4px; }
+  .rank-head h2 { margin: 0; font-size: 0.98rem; font-weight: 700; }
+  .mode-tag { font-size: 0.72rem; color: var(--sub); }
+  .mode-tag.warn { color: var(--red); }
+
+  ol.rank { list-style: none; margin: 0; padding: 0; }
+  ol.rank li { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--line); }
+  ol.rank li.me { background: #fbf3d2; margin: 0 -8px; padding-left: 10px; padding-right: 10px; border-radius: 4px; border-bottom-color: transparent; }
+  .no { width: 22px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--sub); }
+  li:nth-child(1) .no { color: var(--yellow-deep); }
+  .who { flex: 1; min-width: 0; }
+  .who b { display: block; font-size: 0.92rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who span { font-size: 0.72rem; color: var(--sub); }
+  .pts { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.92rem; }
+  .empty { padding: 18px 2px; font-size: 0.86rem; color: var(--sub); }
+
+  .share-btn {
+    width: 100%; margin-top: 18px; padding: 13px; border: 1.5px solid var(--ink); background: transparent;
+    color: var(--ink); border-radius: 8px; font: inherit; font-weight: 700; font-size: 0.92rem; cursor: pointer;
+  }
+  .share-btn:active { background: var(--ink); color: var(--paper); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+    transform: translate(-50%, 20px); background: var(--ink); color: #fff;
+    padding: 10px 16px; border-radius: 8px; font-size: 0.84rem;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  .sheet-bg { position: fixed; inset: 0; background: rgba(10,18,15,.5); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+  .sheet-bg.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 430px; max-height: 86dvh; background: var(--paper);
+    border-radius: 14px 14px 0 0; padding: 18px 16px max(16px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sheet h3 { margin: 0; font-size: 1.05rem; }
+  .sheet p { margin: 0; font-size: 0.8rem; color: var(--sub); line-height: 1.45; }
+  .sheet input {
+    width: 100%; padding: 12px; font: inherit; font-size: 1rem;
+    border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+  }
+  .sheet input:focus { outline: none; border-color: var(--board); }
+  .status { min-height: 18px; font-size: 0.78rem; color: var(--sub); }
+  .cands { overflow-y: auto; margin: 0 -4px; padding: 0 4px; flex: 1; min-height: 80px; }
+  .cand {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: none; border: 0; border-bottom: 1px solid var(--line); padding: 11px 2px;
+    font: inherit; text-align: left; cursor: pointer; color: var(--ink);
+  }
+  .cand:hover { background: rgba(0,0,0,.03); }
+  .cand b { display: block; font-size: 0.92rem; font-weight: 600; }
+  .cand span { font-size: 0.74rem; color: var(--sub); }
+  .cand em { font-style: normal; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .more-btn {
+    width: 100%; margin: 10px 0 4px; padding: 11px; border: 1.5px solid var(--line); background: #fff;
+    border-radius: 8px; font: inherit; font-weight: 600; font-size: 0.88rem; color: var(--ink); cursor: pointer;
+  }
+  .more-btn:disabled { color: var(--sub); cursor: default; }
+  .close-btn {
+    padding: 12px; border-radius: 8px; font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+    border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .plus { animation-duration: .01s; }
+    .pop, .toast { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">스쿨팝</div>
+    <button class="text-btn" id="soundBtn" type="button">소리 켜짐</button>
+  </header>
+
+  <section class="board">
+    <div class="school-line">
+      <span class="school-name" id="schoolName"></span>
+      <span class="school-kind" id="schoolKind"></span>
+    </div>
+    <button class="change-btn" id="changeBtn" type="button">학교 찾기</button>
+
+    <div class="score" id="score">0</div>
+    <div class="score-cap">우리 학교 총 클릭</div>
+
+    <button class="pop" id="pop" type="button" aria-label="누르기">
+      <svg viewBox="0 0 160 160" aria-hidden="true">
+        <circle cx="80" cy="82" r="68" fill="#f2c230" stroke="#c99a0c" stroke-width="5"/>
+        <circle class="eye" cx="56" cy="68" r="7" fill="#2a2208"/>
+        <circle class="eye" cx="104" cy="68" r="7" fill="#2a2208"/>
+        <circle cx="42" cy="90" r="9" fill="#e8805a" opacity=".5"/>
+        <circle cx="118" cy="90" r="9" fill="#e8805a" opacity=".5"/>
+        <path class="m-closed" d="M62 98 Q80 110 98 98" fill="none" stroke="#2a2208" stroke-width="6" stroke-linecap="round"/>
+        <ellipse class="m-open" cx="80" cy="106" rx="15" ry="19" fill="#2a2208"/>
+      </svg>
+    </button>
+    <div class="tap-hint">화면 아무 데나 눌러도 돼요 · 스페이스바도 돼요</div>
+    <div class="limit-note" id="limitNote">너무 빨라요. 1초에 100번까지만 세요.</div>
+  </section>
+
+  <dl class="mine">
+    <div><dt>내가 올린 점수</dt><dd id="mineClicks">0</dd></div>
+    <div><dt>초당 클릭</dt><dd id="mineCps">0</dd></div>
+    <div><dt>우리 학교 순위</dt><dd id="mineRank">-</dd></div>
+  </dl>
+
+  <div class="rank-head">
+    <h2>학교 순위</h2>
+    <span class="mode-tag" id="modeTag"></span>
+  </div>
+  <ol class="rank" id="rankList"></ol>
+
+  <button class="share-btn" id="shareBtn" type="button">순위 카드 만들기</button>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="sheet-bg" id="sheetBg">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h3 id="sheetTitle">학교 찾기</h3>
+    <p>학교 이름을 두 글자 이상 쓰면 전국 중·고등학교에서 찾아요. 이름이 같은 학교는 지역으로 구분해서 골라 주세요.</p>
+    <input id="q" type="text" inputmode="search" enterkeyhint="search" maxlength="20" autocomplete="off" placeholder="예) 운암중, 천안고, 해운대고" />
+    <div class="status" id="status"></div>
+    <div class="cands" id="cands"></div>
+    <button type="button" class="close-btn" id="closeBtn">닫기</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ───────── 설정 ─────────
+  // Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹)에서 복사한 값을 넣는다.
+  // 비워두면 서버 없이 이 기기에서만 점수가 쌓이는 로컬 모드로 돌아간다.
+  const FIREBASE_CONFIG = {
+    apiKey: "",
+    authDomain: "",
+    projectId: "",
+    appId: ""
+  };
+
+  const CONFIG = {
+    MAX_CPS: 100,        // 1초당 최대 클릭
+    FLUSH_MS: 3000,      // 서버로 모아서 보내는 간격
+    FLUSH_CHUNK: 300,    // 한 번에 올릴 수 있는 최대 점수(보안 규칙과 맞출 것)
+    RANK_MS: 6000,       // 내 순위를 서버에서 다시 세는 간격
+    NEIS_KEY: "1c529042234a41b399678e26386b3eb1",  // 키 없이 쓰면 NEIS가 결과를 5개까지만 준다
+    FB_VER: "11.6.1"
+  };
+
+  // 일부 미리보기 환경은 설정을 전역 변수로 넣어준다. 없으면 무시된다.
+  function readFirebaseConfig() {
+    if (FIREBASE_CONFIG.apiKey) return FIREBASE_CONFIG;
+    try {
+      if (typeof __firebase_config !== "undefined" && __firebase_config) return JSON.parse(__firebase_config);
+    } catch (e) {}
+    return null;
+  }
+  const FB_CFG = readFirebaseConfig();
+  const APP_ID = (typeof __app_id !== "undefined" && __app_id) ? __app_id : null;
+  const PATH = APP_ID ? ["artifacts", APP_ID, "public", "data", "schools"] : ["schools"];
+
+  const KEY = "schoolpop_v3";
+
+  // ───────── 상태 ─────────
+  function fresh() { return { school: null, mine: {}, recent: [], local: {}, sound: true }; }
+  function load() {
+    try {
+      const p = JSON.parse(localStorage.getItem(KEY));
+      if (p && p.mine && p.local) return Object.assign(fresh(), p);
+    } catch (e) {}
+    return fresh();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  let state = load();
+  let stamps = [];
+  let audio = null;
+  let searchSeq = 0, searchTimer = null, limitTimer = null, toastTimer = null;
+
+  const cloud = { want: !!FB_CFG, on: false, failed: false, err: false, fs: null, db: null, top: [], mine: null, rank: null, unsubMine: null };
+  const pending = {};   // 학교 id -> 아직 서버에 못 보낸 클릭
+  const meta = {};      // 학교 id -> { name, region }
+  let shown = 0, shownId = null;  // 내 학교 점수가 화면에서 뒤로 가지 않게 잡아두는 값
+  let fails = 0;
+
+  const useCloud = () => cloud.want && !cloud.failed;
+
+  const $ = id => document.getElementById(id);
+  const fmt = n => (Number(n) || 0).toLocaleString("ko-KR");
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // ───────── 점수 계산 ─────────
+  function ownScore() {
+    const s = state.school;
+    if (!s) return 0;
+    if (shownId !== s.id) { shownId = s.id; shown = 0; }
+    const base = useCloud()
+      ? (cloud.mine || 0) + (pending[s.id] || 0)
+      : ((state.local[s.id] || {}).score || 0);
+    if (base > shown) shown = base;
+    return shown;
+  }
+
+  function topList() {
+    const byScore = (a, b) => b.score - a.score || a.name.localeCompare(b.name, "ko");
+    let list = useCloud()
+      ? cloud.top.map(x => Object.assign({}, x))
+      : Object.keys(state.local).map(id => ({ id, name: state.local[id].name, region: state.local[id].region, score: state.local[id].score || 0 }));
+    list.sort(byScore);
+    const s = state.school;
+    if (s) {
+      const own = ownScore();
+      const e = list.find(x => x.id === s.id);
+      if (e) e.score = Math.max(e.score, own);
+      else if (own > 0 && (list.length < 5 || own > list[list.length - 1].score)) {
+        list.push({ id: s.id, name: s.name, region: s.region, score: own });
+      }
+      list.sort(byScore);
+    }
+    return list.slice(0, 5);
+  }
+
+  function currentRank() {
+    const s = state.school;
+    if (!s || ownScore() <= 0) return null;
+    if (useCloud()) {
+      if (cloud.rank) return cloud.rank;
+      const i = topList().findIndex(x => x.id === s.id);
+      return i >= 0 ? i + 1 : null;
+    }
+    const own = ownScore();
+    const higher = Object.keys(state.local).filter(id => id !== s.id && (state.local[id].score || 0) > own).length;
+    return higher + 1;
+  }
+
+  // ───────── 화면 ─────────
+  function render() {
+    const s = state.school;
+    $("schoolName").textContent = s ? s.name : "학교를 골라 주세요";
+    $("schoolKind").textContent = s ? s.region : "";
+    $("changeBtn").textContent = s ? "학교 바꾸기" : "학교 찾기";
+    $("score").textContent = fmt(ownScore());
+    $("mineClicks").textContent = fmt(s ? state.mine[s.id] : 0);
+    const r = currentRank();
+    $("mineRank").textContent = r ? r + "위" : "-";
+    $("soundBtn").textContent = state.sound ? "소리 켜짐" : "소리 꺼짐";
+
+    const tag = $("modeTag");
+    if (useCloud()) {
+      tag.textContent = cloud.err ? "서버 연결에 문제가 있어요" : cloud.on ? "전체 실시간 집계" : "서버에 연결하는 중";
+      tag.className = "mode-tag" + (cloud.err ? " warn" : "");
+    } else {
+      tag.textContent = "이 기기에서만 집계돼요";
+      tag.className = "mode-tag warn";
+    }
+    renderRank();
+  }
+
+  function renderRank() {
+    const list = topList();
+    const myId = state.school && state.school.id;
+    $("rankList").innerHTML = list.length
+      ? list.map((it, i) =>
+          '<li class="' + (it.id === myId ? "me" : "") + '">' +
+          '<span class="no">' + (i + 1) + '</span>' +
+          '<div class="who"><b>' + esc(it.name) + '</b><span>' + esc(it.region || "") + '</span></div>' +
+          '<span class="pts">' + fmt(it.score) + '</span></li>').join("")
+      : '<li class="empty">아직 기록이 없어요. 학교를 고르고 먼저 눌러보세요.</li>';
+  }
+
+  function updateCps() {
+    const now = Date.now();
+    stamps = stamps.filter(t => now - t < 1000);
+    $("mineCps").textContent = stamps.length;
+  }
+
+  // ───────── 클릭 ─────────
+  function pop(x, y) {
+    const s = state.school;
+    if (!s) { openSheet(); return; }
+
+    const now = Date.now();
+    stamps = stamps.filter(t => now - t < 1000);
+    if (stamps.length >= CONFIG.MAX_CPS) {
+      const n = $("limitNote");
+      n.classList.add("on");
+      clearTimeout(limitTimer);
+      limitTimer = setTimeout(() => n.classList.remove("on"), 1000);
+      return;
+    }
+    stamps.push(now);
+
+    state.mine[s.id] = (state.mine[s.id] || 0) + 1;
+    if (useCloud()) {
+      pending[s.id] = (pending[s.id] || 0) + 1;
+      meta[s.id] = { name: s.name, region: s.region };
+    } else {
+      const e = state.local[s.id] || (state.local[s.id] = { name: s.name, region: s.region, score: 0 });
+      e.score++;
+    }
+
+    beep();
+    if (navigator.vibrate) navigator.vibrate(6);
+    floatPlus(x, y);
+    save();
+    render();
+    updateCps();
+  }
+
+  function floatPlus(x, y) {
+    const el = document.createElement("div");
+    el.className = "plus";
+    el.textContent = "+1";
+    const r = $("pop").getBoundingClientRect();
+    el.style.left = (x > 0 ? x : r.left + r.width / 2 + (Math.random() * 50 - 25)) + "px";
+    el.style.top = (y > 0 ? y : r.top + 10) + "px";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 560);
+  }
+
+  function beep() {
+    if (!state.sound) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audio) audio = new AC();
+      if (audio.state === "suspended") audio.resume();
+      const t = audio.currentTime;
+      const osc = audio.createOscillator();
+      const g = audio.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(340 + Math.min(stamps.length * 12, 330), t);
+      osc.frequency.exponentialRampToValueAtTime(140, t + 0.07);
+      g.gain.setValueAtTime(0.1, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      osc.connect(g); g.connect(audio.destination);
+      osc.start(t); osc.stop(t + 0.08);
+    } catch (e) {}
+  }
+
+  // ───────── Firebase ─────────
+  // 라이브러리는 필요할 때 동적으로 불러온다. 네트워크가 막혀도 앱 자체는 켜지게 하려는 것.
+  async function initCloud() {
+    if (!cloud.want) return;
+    try {
+      const base = "https://www.gstatic.com/firebasejs/" + CONFIG.FB_VER + "/";
+      const mods = await Promise.all([
+        import(base + "firebase-app.js"),
+        import(base + "firebase-auth.js"),
+        import(base + "firebase-firestore.js")
+      ]);
+      const appM = mods[0], authM = mods[1], fs = mods[2];
+      const app = appM.initializeApp(FB_CFG);
+      const auth = authM.getAuth(app);
+      if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+        await authM.signInWithCustomToken(auth, __initial_auth_token);
+      } else {
+        await authM.signInAnonymously(auth);
+      }
+      cloud.fs = fs;
+      cloud.db = fs.getFirestore(app);
+      cloud.on = true;
+      subscribeTop();
+      subscribeMine();
+      render();
+      updateRank();
+    } catch (e) {
+      cloud.failed = true;
+      moveQueueToLocal();
+      render();
+      toast("서버에 연결하지 못해서 이 기기에만 저장돼요.");
+    }
+  }
+
+  function colRef() { return cloud.fs.collection.apply(null, [cloud.db].concat(PATH)); }
+  function docRef(id) { return cloud.fs.doc.apply(null, [cloud.db].concat(PATH, [id])); }
+
+  function subscribeTop() {
+    const fs = cloud.fs;
+    fs.onSnapshot(
+      fs.query(colRef(), fs.orderBy("score", "desc"), fs.limit(5)),
+      snap => {
+        cloud.top = snap.docs.map(d => {
+          const v = d.data();
+          return { id: d.id, name: String(v.name || ""), region: String(v.region || ""), score: Number(v.score) || 0 };
+        });
+        cloud.err = false;
+        render();
+      },
+      () => { cloud.err = true; render(); }
+    );
+  }
+
+  function subscribeMine() {
+    if (!cloud.on) return;
+    if (cloud.unsubMine) { cloud.unsubMine(); cloud.unsubMine = null; }
+    const s = state.school;
+    if (!s) return;
+    cloud.unsubMine = cloud.fs.onSnapshot(
+      docRef(s.id),
+      snap => { cloud.mine = snap.exists() ? (Number(snap.data().score) || 0) : 0; render(); },
+      () => { cloud.err = true; render(); }
+    );
+  }
+
+  async function updateRank() {
+    if (!cloud.on || !state.school || document.hidden) return;
+    const own = ownScore();
+    if (own <= 0) { cloud.rank = null; return; }
+    try {
+      const fs = cloud.fs;
+      const snap = await fs.getCountFromServer(fs.query(colRef(), fs.where("score", ">", own)));
+      cloud.rank = snap.data().count + 1;
+      render();
+    } catch (e) {}
+  }
+
+  function flush() {
+    if (!cloud.on) return;
+    const fs = cloud.fs;
+    Object.keys(pending).forEach(id => {
+      let left = pending[id];
+      if (!left) return;
+      pending[id] = 0;
+      const m = meta[id] || {};
+      while (left > 0) {
+        const n = Math.min(left, CONFIG.FLUSH_CHUNK);
+        left -= n;
+        fs.setDoc(docRef(id), { name: m.name, region: m.region, score: fs.increment(n) }, { merge: true })
+          .then(() => { fails = 0; })
+          .catch(() => {
+            // 실패한 클릭은 사라지지 않게 되돌려 놓고 몇 번까지만 다시 시도
+            if (++fails < 5) pending[id] = (pending[id] || 0) + n;
+            else { cloud.err = true; render(); }
+          });
+      }
+    });
+  }
+
+  function moveQueueToLocal() {
+    Object.keys(pending).forEach(id => {
+      const n = pending[id];
+      if (!n) return;
+      const m = meta[id] || {};
+      const e = state.local[id] || (state.local[id] = { name: m.name, region: m.region, score: 0 });
+      e.score += n;
+      pending[id] = 0;
+    });
+    save();
+  }
+
+  // ───────── 학교 검색 ─────────
+  const sheet = $("sheetBg"), qEl = $("q"), candsEl = $("cands"), statusEl = $("status");
+
+  function knownScore(id) {
+    const c = cloud.top.find(x => x.id === id);
+    if (c) return c.score;
+    if (state.local[id]) return state.local[id].score || 0;
+    return null;
+  }
+
+  function knownSchools() {
+    const map = new Map();
+    state.recent.forEach(x => map.set(x.id, x));
+    cloud.top.forEach(x => { if (!map.has(x.id)) map.set(x.id, x); });
+    return Array.from(map.values());
+  }
+
+  function drawCands(items, more) {
+    if (!items.length) {
+      candsEl.innerHTML = '<div class="empty">' + (qEl.value.trim().length < 2
+        ? "위 칸에 학교 이름을 두 글자 이상 입력해 주세요."
+        : "찾는 학교가 없어요. 학교 이름을 다시 확인해 주세요.") + '</div>';
+      return;
+    }
+    candsEl.innerHTML = "";
+    items.forEach(it => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "cand";
+      const sc = knownScore(it.id);
+      b.innerHTML = '<div><b>' + esc(it.name) + '</b><span>' + esc(it.region || "") + '</span></div>' +
+                    (sc === null ? "" : '<em>' + fmt(sc) + '</em>');
+      b.addEventListener("click", () => choose(it));
+      candsEl.appendChild(b);
+    });
+    if (more) {
+      const m = document.createElement("button");
+      m.type = "button";
+      m.className = "more-btn";
+      m.textContent = "더 보기";
+      m.addEventListener("click", () => { m.disabled = true; m.textContent = "불러오는 중…"; loadMore(); });
+      candsEl.appendChild(m);
+    }
+  }
+
+  // ── NEIS 학교 검색: 중학교/고등학교를 따로 받아서 페이지 단위로 계속 불러온다 ──
+  const KINDS = ["중학교", "고등학교"];
+  let sq = null;   // 현재 검색 상태
+
+  async function neis(kind, q, page) {
+    const size = CONFIG.NEIS_KEY ? 100 : 5;   // 인증키 없이는 NEIS가 5건만 준다
+    const p = new URLSearchParams({ Type: "json", pIndex: String(page), pSize: String(size), SCHUL_NM: q, SCHUL_KND_SC_NM: kind });
+    if (CONFIG.NEIS_KEY) p.set("KEY", CONFIG.NEIS_KEY);
+    const r = await fetch("https://open.neis.go.kr/hub/schoolInfo?" + p.toString());
+    if (!r.ok) throw new Error("neis " + r.status);
+    const j = await r.json();
+    // 인증키가 틀렸거나 요청이 막히면 schoolInfo 없이 RESULT만 온다. INFO-200은 "결과 없음"이라 정상.
+    if (j && j.RESULT && j.RESULT.CODE && j.RESULT.CODE !== "INFO-200") {
+      const err = new Error(j.RESULT.MESSAGE || j.RESULT.CODE);
+      err.neis = j.RESULT.CODE;
+      throw err;
+    }
+    const info = j && j.schoolInfo;
+    const rows = info && info[1] && info[1].row;
+    const head = info && info[0] && info[0].head;
+    const total = head && head[0] ? Number(head[0].list_total_count) || 0 : 0;
+    return { rows: Array.isArray(rows) ? rows : [], total };
+  }
+
+  function mapRow(r) {
+    // 같은 이름의 학교가 전국에 여럿이라서 시도교육청 코드 + 학교 코드를 id로 쓴다
+    const city = (r.ORG_RDNMA || "").split(" ")[1] || "";
+    return {
+      id: r.ATPT_OFCDC_SC_CODE + "_" + r.SD_SCHUL_CODE,
+      name: r.SCHUL_NM,
+      region: (r.LCTN_SC_NM || "") + (city ? " " + city : "") + " · " + r.SCHUL_KND_SC_NM
+    };
+  }
+
+  function hasMore(cur) { return KINDS.some(k => cur.page[k] === 0 || cur.got[k] < cur.total[k]); }
+
+  async function loadMore() {
+    const cur = sq;
+    if (!cur) return;
+    const todo = KINDS.filter(k => cur.page[k] === 0 || cur.got[k] < cur.total[k]);
+    try {
+      const res = await Promise.all(todo.map(k => neis(k, cur.q, cur.page[k] + 1)));
+      if (cur !== sq) return;   // 그 사이에 다른 검색어로 바뀜
+      todo.forEach((k, i) => {
+        cur.page[k]++;
+        cur.got[k] += res[i].rows.length;
+        cur.total[k] = res[i].total;
+        res[i].rows.forEach(r => {
+          const it = mapRow(r);
+          if (!cur.items.some(x => x.id === it.id)) cur.items.push(it);
+        });
+      });
+      const total = cur.total["중학교"] + cur.total["고등학교"];
+      const more = hasMore(cur) && cur.items.length < total;
+      let msg = total ? total + "곳 중 " + cur.items.length + "곳을 보여줘요" : "검색 결과가 없어요";
+      if (more && !CONFIG.NEIS_KEY) msg += " · 인증키가 없어서 5곳씩만 불러와요";
+      statusEl.textContent = msg;
+      drawCands(cur.items, more);
+    } catch (e) {
+      if (cur !== sq) return;
+      statusEl.textContent = e && e.neis
+        ? "NEIS 오류 (" + e.neis + "): " + e.message
+        : "학교 목록을 불러오지 못했어요. 인터넷 연결이나 접속 차단(CORS)을 확인해 주세요.";
+      drawCands(cur.items, cur.items.length > 0);
+    }
+  }
+
+  async function search(q) {
+    q = q.trim();
+    if (q.length < 2) {
+      sq = null;
+      searchSeq++;
+      statusEl.textContent = q ? "두 글자 이상 입력해 주세요." : "최근에 고른 학교와 상위 학교";
+      drawCands(knownSchools());
+      return;
+    }
+    statusEl.textContent = "찾는 중…";
+    sq = { q, items: [], page: { "중학교": 0, "고등학교": 0 }, got: { "중학교": 0, "고등학교": 0 }, total: { "중학교": 0, "고등학교": 0 } };
+    await loadMore();
+  }
+
+  function choose(it) {
+    state.school = { id: it.id, name: it.name, region: it.region };
+    state.recent = [state.school].concat(state.recent.filter(x => x.id !== it.id)).slice(0, 8);
+    shownId = null;
+    cloud.rank = null;
+    cloud.mine = null;
+    save();
+    subscribeMine();
+    closeSheet();
+    render();
+    updateRank();
+  }
+
+  function openSheet() {
+    sheet.classList.add("open");
+    qEl.value = "";
+    sq = null;
+    searchSeq++;
+    statusEl.textContent = "최근에 고른 학교와 상위 학교";
+    drawCands(knownSchools());
+    setTimeout(() => qEl.focus(), 60);
+  }
+  function closeSheet() {
+    sheet.classList.remove("open");
+    $("changeBtn").focus();
+  }
+
+  // ───────── 공유 카드 ─────────
+  const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+
+  function fitText(ctx, text, maxW, size, weight) {
+    let s = size;
+    do {
+      ctx.font = weight + " " + s + "px " + FONT;
+      if (ctx.measureText(text).width <= maxW) break;
+      s -= 4;
+    } while (s > 28);
+  }
+
+  function makeCard() {
+    const W = 1080, H = 1920;
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const ctx = c.getContext("2d");
+    const s = state.school;
+    const r = currentRank();
+    const rankText = r ? r + "위" : "도전 중";
+
+    ctx.fillStyle = "#f4f5f2"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#8a6a43"; ctx.fillRect(70, 330, W - 140, 1000);
+    ctx.fillStyle = "#1e3b33"; ctx.fillRect(100, 360, W - 200, 940);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#1a1f1d";
+    fitText(ctx, "스쿨팝", 900, 64, 800);
+    ctx.fillText("스쿨팝", W / 2, 220);
+
+    ctx.fillStyle = "#f3f1e7";
+    fitText(ctx, s.name, 780, 96, 700);
+    ctx.fillText(s.name, W / 2, 560);
+
+    ctx.fillStyle = "#f2c230";
+    fitText(ctx, rankText, 780, 260, 800);
+    ctx.fillText(rankText, W / 2, 860);
+
+    ctx.fillStyle = "rgba(243,241,231,.75)";
+    ctx.font = "600 48px " + FONT;
+    ctx.fillText("총 " + fmt(ownScore()) + "클릭", W / 2, 1020);
+    ctx.fillText("내가 올린 점수 " + fmt(state.mine[s.id]), W / 2, 1100);
+
+    ctx.fillStyle = "#1a1f1d";
+    ctx.font = "700 54px " + FONT;
+    ctx.fillText("우리 학교 순위 올려주세요", W / 2, 1480);
+    return c;
+  }
+
+  function shareCard() {
+    if (!state.school) { toast("먼저 학교를 골라 주세요."); return; }
+    const c = makeCard();
+    const fname = state.school.name + "-순위카드.png";
+    c.toBlob(async blob => {
+      if (!blob) { toast("카드를 만들지 못했어요."); return; }
+      const file = new File([blob], fname, { type: "image/png" });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "스쿨팝" });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast("카드를 저장했어요.");
+    }, "image/png");
+  }
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("on"), 2200);
+  }
+
+  // ───────── 이벤트 ─────────
+  const popBtn = $("pop");
+
+  // 칠판 어디를 눌러도 한 번으로 센다. 손가락 여러 개도 각각 센다.
+  let downCount = 0;
+  const boardEl = document.querySelector(".board");
+  boardEl.addEventListener("pointerdown", e => {
+    if (e.target.closest(".change-btn")) return;
+    e.preventDefault();
+    downCount++;
+    popBtn.classList.add("down");
+    pop(e.clientX, e.clientY);
+  });
+  function release() {
+    downCount = Math.max(0, downCount - 1);
+    if (downCount === 0) popBtn.classList.remove("down");
+  }
+  window.addEventListener("pointerup", release);
+  window.addEventListener("pointercancel", release);
+
+  // 키보드 엔터처럼 포인터 없이 click만 오는 경우
+  popBtn.addEventListener("click", e => {
+    if (e.detail === 0) pop();
+  });
+
+  window.addEventListener("keydown", e => {
+    if (sheet.classList.contains("open")) {
+      if (e.key === "Escape") closeSheet();
+      return;
+    }
+    if (e.code === "Space") {
+      const a = document.activeElement;
+      if (a && a.tagName === "BUTTON" && a !== popBtn) a.blur();
+      e.preventDefault();
+      if (!e.repeat) { popBtn.classList.add("down"); pop(); }
+    }
+  });
+  window.addEventListener("keyup", e => {
+    if (e.code === "Space") popBtn.classList.remove("down");
+  });
+
+  $("soundBtn").addEventListener("click", () => { state.sound = !state.sound; save(); render(); });
+  $("changeBtn").addEventListener("click", openSheet);
+  $("closeBtn").addEventListener("click", closeSheet);
+  $("shareBtn").addEventListener("click", shareCard);
+  sheet.addEventListener("click", e => { if (e.target === sheet) closeSheet(); });
+
+  qEl.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => search(qEl.value), 250);
+  });
+  qEl.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const first = candsEl.querySelector(".cand");
+      if (first) first.click();
+    }
+  });
+
+  // 탭을 닫거나 백그라운드로 갈 때 남은 클릭을 먼저 보낸다
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+  window.addEventListener("pagehide", flush);
+
+  setInterval(updateCps, 250);
+  setInterval(flush, CONFIG.FLUSH_MS);
+  setInterval(updateRank, CONFIG.RANK_MS);
+
+  render();
+  updateCps();
+  initCloud();
+  if (!state.school) setTimeout(openSheet, 300);
+})();
+</script>
+</body>
+</html>
